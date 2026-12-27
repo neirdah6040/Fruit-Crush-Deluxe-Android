@@ -1,0 +1,14 @@
+FRUITS CRUSH DELUXE - PROJET ANDROID
+
+Le jeu HTML est inclus dans l'application. Pas de connexion Internet necessaire.
+
+POUR CREER LE FICHIER APK :
+1. Decompressez ce ZIP sur votre ordinateur.
+2. Ouvrez Android Studio et choisissez Open, puis le dossier FruitsCrushDeluxe.
+3. Laissez Android Studio synchroniser Gradle et installer les composants Android proposes.
+4. Menu Build > Build Bundle(s) / APK(s) > Build APK(s).
+5. Le fichier sera dans app/build/outputs/apk/debug/app-debug.apk.
+6. Copiez-le sur votre telephone Android pour l'installer.
+
+Ce ZIP contient le projet source, PAS un APK deja compile.
+Le projet requiert une installation Gradle/Android SDK via Android Studio et une connexion pour telecharger les dependances lors de la premiere compilation.
