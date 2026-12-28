@@ -16,7 +16,7 @@ public class MainActivity extends Activity {
  private boolean inGame=false;
  private void fullscreen(){getWindow().getDecorView().setSystemUiVisibility(5894 | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);}
  private void applyVolume(){if(music!=null){float v=inGame?0.025f:0.75f;music.setVolume(v,v);}}
- private void ensureMusic(){runOnUiThread(()->{if(!enabled)return;if(music==null){music=MediaPlayer.create(this,R.raw.background_music);if(music==null)return;music.setLooping(true);}applyVolume();if(!music.isPlaying())music.start();});}
+ private void ensureMusic(){runOnUiThread(()->{if(!enabled)return;if(music==null){music=MediaPlayer.create(MainActivity.this, com.neirdah6040.fruitcrushdeluxe.R.raw.background_music);if(music==null)return;music.setLooping(true);}applyVolume();if(!music.isPlaying())music.start();});}
  public class MusicBridge {
   @JavascriptInterface public void play(boolean gameScene){inGame=gameScene;enabled=true;ensureMusic();}
   @JavascriptInterface public void setGameVolume(boolean gameScene){inGame=gameScene;runOnUiThread(()->applyVolume());}
