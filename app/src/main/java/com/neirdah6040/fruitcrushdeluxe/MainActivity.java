@@ -1,12 +1,102 @@
 package com.neirdah6040.fruitcrushdeluxe;
-import android.app.Activity;import android.os.Bundle;import android.content.res.Configuration;import android.media.MediaPlayer;import android.webkit.WebView;import android.webkit.WebViewClient;import android.webkit.WebChromeClient;import android.webkit.JavascriptInterface;
+
+import android.app.Activity;
+import android.os.Bundle;
+import android.content.res.Configuration;
+import android.media.MediaPlayer;
+import android.content.res.AssetFileDescriptor;
+import android.util.Log;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebChromeClient;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+
 public class MainActivity extends Activity {
- private WebView web;private MediaPlayer music;private boolean game=false,enabled=true;
- @Override public void onCreate(Bundle b){super.onCreate(b);web=new WebView(this);web.getSettings().setJavaScriptEnabled(true);web.getSettings().setDomStorageEnabled(true);web.getSettings().setMediaPlaybackRequiresUserGesture(false);web.setWebViewClient(new WebViewClient());web.setWebChromeClient(new WebChromeClient());web.addJavascriptInterface(new Object(){@JavascriptInterface public void play(boolean g){runOnUiThread(()->{game=g;enabled=true;playMusic();});}@JavascriptInterface public void setGameVolume(boolean g){runOnUiThread(()->{game=g;volume();});}@JavascriptInterface public void stop(){runOnUiThread(()->{enabled=false;if(music!=null&&music.isPlaying())music.pause();});}},"AndroidMusic");web.addJavascriptInterface(new Object(){@JavascriptInterface public void exitGame(){runOnUiThread(()->finish());}},"AndroidGame");web.setKeepScreenOn(true);setContentView(web);playMusic();web.loadUrl("file:///android_asset/index.html");}
- private void playMusic(){if(!enabled)return;if(music==null){try{android.content.res.AssetFileDescriptor fd=getAssets().openFd("background_music.mp3");music=new MediaPlayer();music.setDataSource(fd.getFileDescriptor(),fd.getStartOffset(),fd.getLength());fd.close();music.setLooping(true);music.prepare();}catch(Exception e){android.util.Log.e("FruitCrush","Music initialization failed",e);music=null;return;}}volume();try{if(!music.isPlaying())music.start();}catch(IllegalStateException e){android.util.Log.e("FruitCrush","Audio resume failed",e);}}
- private void volume(){if(music!=null){float v=game?.025f:.75f;music.setVolume(v,v);}}
- @Override public void onConfigurationChanged(Configuration c){super.onConfigurationChanged(c);if(enabled){playMusic();if(web!=null){web.postDelayed(()->{playMusic();web.evaluateJavascript("if(window.resumeGameAudio)window.resumeGameAudio()",null);},250);}}}
- @Override protected void onResume(){super.onResume();if(web!=null){web.postDelayed(()->{if(enabled)playMusic();},250);}}
- @Override public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus);if(focus&&enabled){playMusic();if(web!=null)web.evaluateJavascript("if(window.resumeGameAudio)window.resumeGameAudio()",null);}}
- @Override protected void onDestroy(){if(web!=null)web.destroy();if(music!=null)music.release();super.onDestroy();}
+    private WebView web;
+    // This player belongs to the application process, not the Activity or WebView.
+    // Rotation can never reset its playback position by recreating an Activity.
+    private static MediaPlayer player;
+    private static boolean musicEnabled = true;
+    private static boolean inGame = false;
+    private static final Object AUDIO_LOCK = new Object();
+
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        web = new WebView(this);
+        web.getSettings().setJavaScriptEnabled(true);
+        web.getSettings().setDomStorageEnabled(true);
+        web.getSettings().setMediaPlaybackRequiresUserGesture(false);
+        web.setWebViewClient(new WebViewClient());
+        web.setWebChromeClient(new WebChromeClient());
+        web.setKeepScreenOn(true);
+        web.addJavascriptInterface(new Object() {
+            @JavascriptInterface public void play(boolean game) {
+                runOnUiThread(() -> {inGame=game;musicEnabled=true;ensurePlaying();});
+            }
+            @JavascriptInterface public void setGameVolume(boolean game) {
+                runOnUiThread(() -> {inGame=game;applyVolume();});
+            }
+            @JavascriptInterface public void stop() {
+                runOnUiThread(() -> {musicEnabled=false;pauseMusic();});
+            }
+        }, "AndroidMusic");
+        web.addJavascriptInterface(new Object() {
+            @JavascriptInterface public void exitGame() {runOnUiThread(() -> finish());}
+        }, "AndroidGame");
+        setContentView(web);
+        ensurePlaying();
+        web.loadUrl("file:///android_asset/index.html");
+    }
+
+    private void ensurePlaying() {
+        synchronized (AUDIO_LOCK) {
+            if (!musicEnabled) return;
+            try {
+                if (player == null) {
+                    AssetFileDescriptor fd=getAssets().openFd("background_music.mp3");
+                    MediaPlayer mp=new MediaPlayer();
+                    try {
+                        mp.setDataSource(fd.getFileDescriptor(),fd.getStartOffset(),fd.getLength());
+                        mp.setLooping(true);
+                        mp.prepare();
+                        player=mp;
+                    } finally {fd.close();}
+                }
+                applyVolume();
+                if (!player.isPlaying()) player.start();
+            } catch (Exception e) {Log.e("FruitCrushAudio","Unable to play music",e);}
+        }
+    }
+    private void applyVolume() {
+        synchronized (AUDIO_LOCK) {
+            if(player!=null) {float volume=inGame?0.025f:0.75f;player.setVolume(volume,volume);}
+        }
+    }
+    private void pauseMusic() {
+        synchronized (AUDIO_LOCK) {
+            try {if(player!=null && player.isPlaying())player.pause();}
+            catch (IllegalStateException e) {Log.w("FruitCrushAudio","Pause failed",e);}
+        }
+    }
+    @Override public void onConfigurationChanged(Configuration configuration) {
+        super.onConfigurationChanged(configuration);
+        // Do not pause, release, seek, reload, or recreate the player on rotation.
+        applyVolume();
+    }
+    @Override protected void onResume() {
+        super.onResume();
+        // Reuse the same player and position if Android temporarily suspended it.
+        ensurePlaying();
+    }
+    @Override protected void onDestroy() {
+        if(web!=null){web.destroy();web=null;}
+        // Player deliberately survives Activity recreation (including rotation).
+        // Explicitly quitting releases it, without losing playback on rotation.
+        if(isFinishing()) {
+            synchronized(AUDIO_LOCK) {
+                if(player!=null){player.release();player=null;}
+            }
+        }
+        super.onDestroy();
+    }
 }
