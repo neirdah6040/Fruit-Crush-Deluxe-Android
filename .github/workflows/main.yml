@@ -21,13 +21,16 @@ jobs:
         uses: android-actions/setup-android@v4
 
       - name: Preparer la signature permanente
+        id: signature
+        shell: bash
         env:
           SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
         run: |
           mkdir -p "$HOME/.android"
 
           if [ -n "$SIGNING_KEY" ]; then
-            echo "$SIGNING_KEY" | base64 -d > "$HOME/.android/debug.keystore"
+            printf '%s' "$SIGNING_KEY" | base64 --decode > "$HOME/.android/debug.keystore"
+            echo "new_key=false" >> "$GITHUB_OUTPUT"
             echo "Cle permanente restauree"
           else
             keytool -genkeypair \
@@ -40,4 +43,32 @@ jobs:
               -validity 10000 \
               -dname "CN=Fruits Crush, O=Adrien, C=BE"
 
-            base64 -w 0 "$HOME
+            base64 -w 0 "$HOME/.android/debug.keystore" > signing-key.txt
+            echo "new_key=true" >> "$GITHUB_OUTPUT"
+            echo "Nouvelle cle creee"
+          fi
+
+          keytool -list \
+            -keystore "$HOME/.android/debug.keystore" \
+            -storepass android \
+            -alias androiddebugkey > /dev/null
+
+      - name: Sauvegarder la nouvelle cle
+        if: steps.signature.outputs.new_key == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: signing-key
+          path: signing-key.txt
+          retention-days: 1
+
+      - name: Compiler APK
+        shell: bash
+        run: |
+          GRADLEW_PATH=$(find . -name gradlew -print -quit)
+
+          if [ -n "$GRADLEW_PATH" ]; then
+            cd "$(dirname "$GRADLEW_PATH")"
+            chmod +x gradlew
+            ./gradlew assembleDebug
+          else
+            SETTINGS_PATH=$(find . -name 
