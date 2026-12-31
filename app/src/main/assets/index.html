@@ -88,7 +88,7 @@ backgroundTrack.addEventListener('timeupdate',rememberMusicPosition);
 function musicIsGame(){return $('homeScreen').classList.contains('hidden')}
 function setMusicScene(scene){backgroundTrack.volume=scene==='menu'?.75:.025;if(window.AndroidMusic&&soundPrefs.music!==false)window.AndroidMusic.setGameVolume(scene!=='menu')}
 function stopMusic(){if(window.AndroidMusic)window.AndroidMusic.stop();backgroundTrack.pause();clearInterval(audioRecoveryTimer)}
-function resumeGameAudio(){if(document.hidden||soundPrefs.music===false)return;try{if(audio&&audio.state==='closed')audio=null;if(audio&&audio.state==='suspended')audio.resume().catch(()=>{});if(window.AndroidMusic){window.AndroidMusic.play(musicIsGame());return}backgroundTrack.volume=musicIsGame()?.025:.75;if(backgroundTrack.paused)backgroundTrack.play().catch(()=>{})}catch(e){}}
+function resumeGameAudio(){if(soundPrefs.music===false)return;if(document.hidden&&!window.AndroidMusic)return;try{if(audio&&audio.state==='closed')audio=null;if(audio&&audio.state==='suspended')audio.resume().catch(()=>{});if(window.AndroidMusic){window.AndroidMusic.play(musicIsGame());return}backgroundTrack.volume=musicIsGame()?.025:.75;if(backgroundTrack.paused)backgroundTrack.play().catch(()=>{})}catch(e){}}
 function startMusic(){if(soundPrefs.music===false)return;resumeGameAudio()}
 window.resumeGameAudio=resumeGameAudio;
 function restoreAudioAfterRotation(){rememberMusicPosition();resumeGameAudio();clearInterval(audioRecoveryTimer);let n=0;audioRecoveryTimer=setInterval(()=>{if(document.hidden||soundPrefs.music===false||++n>20){clearInterval(audioRecoveryTimer);return}if(window.AndroidMusic){resumeGameAudio();clearInterval(audioRecoveryTimer);return}if(backgroundTrack.paused)resumeGameAudio();else clearInterval(audioRecoveryTimer)},500)}
@@ -100,6 +100,25 @@ window.addEventListener('pagehide',rememberMusicPosition);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)rememberMusicPosition();else setTimeout(restoreAudioAfterRotation,150)});
 document.addEventListener('pointerdown',()=>{if(soundPrefs.music!==false)resumeGameAudio()},{capture:true});
 document.addEventListener('keydown',()=>{if(soundPrefs.music!==false)resumeGameAudio()},{capture:true});
+// V58: dans l'APK, le lecteur natif est la source musicale unique.
+// AndroidMusic.play() ne doit pas reinitialiser la piste s'il joue deja.
+let nativeMusicMonitor=null;
+function syncNativeMusicV58(){
+ if(!window.AndroidMusic||soundPrefs.music===false)return;
+ try{
+  backgroundTrack.pause();
+  window.AndroidMusic.play(musicIsGame());
+ }catch(e){}
+}
+if(window.AndroidMusic){
+ syncNativeMusicV58();
+ nativeMusicMonitor=setInterval(syncNativeMusicV58,1200);
+ window.addEventListener('orientationchange',syncNativeMusicV58);
+ window.addEventListener('resize',()=>setTimeout(syncNativeMusicV58,100));
+ window.addEventListener('focus',syncNativeMusicV58);
+ document.addEventListener('visibilitychange',syncNativeMusicV58);
+ window.addEventListener('pageshow',syncNativeMusicV58);
+}
 let dynamiteSoundActive=false;function sfx(name){if(name==='bomb'&&dynamiteSoundActive)return;if(soundPrefs[name]===false||(['rocket','dynamite'].includes(name)&&soundPrefs.bomb===false)||(name==='crack'&&soundPrefs.match===false))return;window.__fxMix=name==='dynamite'?1.25:name==='rocket'?.85:name==='bomb'?1.6:name==='rainbow'?1.3:name==='win'?1.15:name==='lose'?.75:name==='swap'?.7:name==='crack'?.85:.95;if(name==='match'){[520,660,780].forEach((f,i)=>tone(f,.12,'sine',.08,i*.045))}if(name==='bomb'){[160,100,65].forEach((f,i)=>tone(f,.32,'sawtooth',.14,i*.045))}if(name==='rocket'){[380,510,700,940,1250,1580].forEach((f,i)=>tone(f,.16,'sine',.075,i*.075));tone(220,.45,'triangle',.045,.42)}if(name==='dynamite'){tone(1400,.035,'square',.09);[1750,1250,1900,950,1550].forEach((f,i)=>tone(f,.045,'square',.075,.06+i*.055));tone(420,.12,'triangle',.06,.35)}if(name==='rainbow'){[500,650,800,1000,1250].forEach((f,i)=>tone(f,.22,'triangle',.1,i*.07))}if(name==='win'){[523,659,784,1047].forEach((f,i)=>tone(f,.25,'sine',.12,i*.13))}if(name==='lose')tone(180,.35,'triangle',.12);if(name==='swap')tone(420,.08,'sine',.06);if(name==='crack')tone(1200,.1,'triangle',.07)}let coins=0,inventory={dynamite:0,shovel:0,color:0,line:0},pendingLevel=1,toolMode=null;let swipeStart=null,lastSwipe=0;let unlocked=1,completed=[],level=1,board=[],selected=-1,score=0,moves=0,goals=[],busy=false,ended=false,colors=4,tilesDestroyed=0,bonusesActivated=0,hiddenCoinsFound=0,stage=1,N=8;try{let p=JSON.parse(localStorage.getItem('fruitsCrushDeluxe')||'{}');unlocked=Math.max(1,Math.min(100,Number(p.unlocked)||1));completed=Array.isArray(p.completed)?p.completed.filter(n=>Number.isInteger(n)&&n>=1&&n<=100):[];coins=Math.max(0,Number(p.coins)||0);for(let key of ['dynamite','shovel','color','line'])inventory[key]=Math.max(0,Math.floor(Number(p.inventory?.[key])||0))}catch(e){}const save=()=>{try{localStorage.setItem('fruitsCrushDeluxe',JSON.stringify({unlocked,completed,coins,inventory}))}catch(e){}};const GAME_KEY='fruitsCrushDeluxeActiveGameV1';
 function saveGameState(){try{localStorage.setItem(GAME_KEY,JSON.stringify({level,stage,N,board,goals,score,moves,colors,hiddenCoinsFound,tilesDestroyed,bonusesActivated}))}catch(e){}}
 function clearGameState(){try{localStorage.removeItem(GAME_KEY)}catch(e){}}
