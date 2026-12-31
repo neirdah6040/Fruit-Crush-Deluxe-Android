@@ -26,49 +26,18 @@ jobs:
         env:
           SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
         run: |
+          set -euo pipefail
+
           mkdir -p "$HOME/.android"
 
-          if [ -n "$SIGNING_KEY" ]; then
-            printf '%s' "$SIGNING_KEY" | base64 --decode > "$HOME/.android/debug.keystore"
-            echo "new_key=false" >> "$GITHUB_OUTPUT"
-            echo "Cle permanente restauree"
-          else
-            keytool -genkeypair \
-              -keystore "$HOME/.android/debug.keystore" \
-              -storepass android \
-              -alias androiddebugkey \
-              -keypass android \
-              -keyalg RSA \
-              -keysize 3072 \
-              -validity 10000 \
-              -dname "CN=Fruits Crush, O=Adrien, C=BE"
-
-            base64 -w 0 "$HOME/.android/debug.keystore" > signing-key.txt
-            echo "new_key=true" >> "$GITHUB_OUTPUT"
-            echo "Nouvelle cle creee"
+          if [ -z "$SIGNING_KEY" ]; then
+            echo "ERREUR: Le secret SIGNING_KEY est absent."
+            exit 1
           fi
 
-          keytool -list \
+          printf '%s' "$SIGNING_KEY" | base64 --decode > "$HOME/.android/debug.keystore"
+
+          keytool -list -v \
             -keystore "$HOME/.android/debug.keystore" \
             -storepass android \
-            -alias androiddebugkey
-
-      - name: Sauvegarder la nouvelle cle
-        if: steps.signature.outputs.new_key == 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: signing-key
-          path: signing-key.txt
-          retention-days: 1
-
-      - name: Compiler APK
-        shell: bash
-        run: |
-          gradle assembleDebug --no-daemon
-
-      - name: Telecharger APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: Fruits-Crush-APK
-          path: "**/build/outputs/apk/debug/*.apk"
-          if-no-files-found: error
+     
