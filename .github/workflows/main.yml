@@ -51,7 +51,7 @@ jobs:
           keytool -list \
             -keystore "$HOME/.android/debug.keystore" \
             -storepass android \
-            -alias androiddebugkey > /dev/null
+            -alias androiddebugkey
 
       - name: Sauvegarder la nouvelle cle
         if: steps.signature.outputs.new_key == 'true'
@@ -64,11 +64,11 @@ jobs:
       - name: Compiler APK
         shell: bash
         run: |
-          GRADLEW_PATH=$(find . -name gradlew -print -quit)
+          gradle assembleDebug --no-daemon
 
-          if [ -n "$GRADLEW_PATH" ]; then
-            cd "$(dirname "$GRADLEW_PATH")"
-            chmod +x gradlew
-            ./gradlew assembleDebug
-          else
-            SETTINGS_PATH=$(find . -name 
+      - name: Telecharger APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Fruits-Crush-APK
+          path: "**/build/outputs/apk/debug/*.apk"
+          if-no-files-found: error
