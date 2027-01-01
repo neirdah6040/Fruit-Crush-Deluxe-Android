@@ -10,7 +10,22 @@ android {
         applicationId 'com.adrien.fruitscrushdeluxe'
         minSdk 23
         targetSdk 35
-        versionCode 10062
-        versionName '62.0'
+        versionCode 10063
+        versionName '63.0'
+    }
+
+    signingConfigs {
+        debug {
+            storeFile file(System.getProperty("user.home") + "/.android/debug.keystore")
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
+    }
+
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.debug
+        }
     }
 }
