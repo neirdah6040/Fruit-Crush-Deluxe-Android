@@ -10,8 +10,8 @@ android {
         applicationId 'com.adrien.fruitscrushdeluxe'
         minSdk 23
         targetSdk 35
-        versionCode 10064
-        versionName '64.0'
+        versionCode 10065
+        versionName '65.0'
     }
 
     signingConfigs {
